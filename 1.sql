@@ -8,24 +8,25 @@ CREATE TABLE area (
 	name text NOT NULL
 );
 
+
+CREATE TABLE specialization (
+	id integer GENERATED ALWAYS AS IDENTITY primary key,
+	name text NOT NULL
+);
+
 CREATE TABLE vacancy (
 	id integer GENERATED ALWAYS AS IDENTITY primary key,
 	title text NOT NULL,
 	created_at timestamp NOT NULL default now(),
 	compensation_from integer,
 	compensation_to integer,
+	specialization_id integer references specialization(id),
 	description text,
 	experience_in_months integer,
 	schedule work_schedule,
 	format work_format,
 	type employment_type,
 	area_id integer references area(id)
-);
-
-
-CREATE TABLE specialization (
-	id integer GENERATED ALWAYS AS IDENTITY primary key,
-	name text NOT NULL
 );
 
 

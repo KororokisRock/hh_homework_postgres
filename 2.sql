@@ -40,7 +40,7 @@ SELECT
     title, 
     created_at, 
     salary, 
-    salary + random() * 15000, 
+    salary + (random() * 15000)::int,
     description, 
     experience_in_months, 
     schedule, 
@@ -94,7 +94,7 @@ SELECT
     title, 
     created_at, 
     salary, 
-    salary + random() * 25000, 
+    salary + (random() * 25000)::int, 
     specialization_id, 
     type, 
     format, 
@@ -105,35 +105,45 @@ SELECT
 FROM test_data;
 
 
-CREATE TEMP TABLE valid_pairs AS
+WITH test_data AS (
+    SELECT 
+	generate_series(1, 200000),
+        md5(random()::text) as message,
+        random() < 0.5 as viewed_response
+)
+INSERT INTO response_to_vacancy (message, viewed_response)
 SELECT 
-    v.id as vacancy_id,
-    r.id as resume_id,
-    GREATEST(v.created_at, r.created_at) as min_date
-FROM (
-    SELECT id, created_at 
-    FROM vacancy 
-    ORDER BY random()
-    LIMIT 2000 
-) v
-CROSS JOIN (
-    SELECT id, created_at 
-    FROM resume 
-    ORDER BY random()
-    LIMIT 5000
-) r;
+    message,
+    viewed_response
+FROM test_data;
 
 
-INSERT INTO response_to_vacancy (created_at, message, vacancy_id, resume_id, viewed_response)
-SELECT 
-    vp.min_date + random() * (timestamp '2025-01-01' - vp.min_date),
-    md5(random()::text),
-    vp.vacancy_id,
-    vp.resume_id,
-    random() < 0.5
-FROM valid_pairs vp
-ORDER BY random()
-LIMIT 200000;
-
-DROP TABLE valid_pairs;
-
+WITH random_pairs AS (
+    SELECT 
+        rtv.id,
+        v.id AS vacancy_id,
+        r.id AS resume_id,
+        GREATEST(v.created_at, r.created_at) AS max_date
+    FROM response_to_vacancy rtv
+    CROSS JOIN (
+        SELECT id, created_at 
+        FROM vacancy 
+        ORDER BY random() 
+        LIMIT 1
+    ) v
+    CROSS JOIN (
+        SELECT id, created_at 
+        FROM resume 
+        ORDER BY random() 
+        LIMIT 1
+    ) r
+    WHERE rtv.vacancy_id IS NULL
+    LIMIT 200000
+)
+UPDATE response_to_vacancy rtv
+SET 
+    vacancy_id = rp.vacancy_id,
+    resume_id = rp.resume_id,
+    created_at = rp.max_date + random() * ('2025-01-01'::timestamp - rp.max_date)
+FROM random_pairs rp
+WHERE rtv.id = rp.id;
